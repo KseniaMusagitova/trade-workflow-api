@@ -67,10 +67,17 @@ def create_trade(payload: TradeIn, db: Session = Depends(get_db)):
     return trade
 
 @app.get('/trades', response_model=list[TradeOut])
-def list_trades(symbol: str | None = None, limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0), db: Session = Depends(get_db)):
-    stmt = select(Trade).order_by(Trade.id.desc()).offset(offset).limit(limit)
+def list_trades(symbol: str | None = None, side: str | None = None, limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0), db: Session = Depends(get_db)):
+    stmt = select(Trade)
+
     if symbol:
-        stmt = select(Trade).where(Trade.symbol == symbol.upper()).order_by(Trade.id.desc()).offset(offset).limit(limit)
+        stmt = stmt.where(Trade.symbol == symbol.upper())
+
+    if side:
+        stmt = stmt.where(Trade.side == side.upper())
+
+    stmt = stmt.order_by(Trade.id.desc()).offset(offset).limit(limit)
+
     return db.scalars(stmt).all()
 
 @app.get('/trades/{trade_id}', response_model=TradeOut)

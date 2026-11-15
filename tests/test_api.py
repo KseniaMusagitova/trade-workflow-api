@@ -48,3 +48,24 @@ def test_filter_trades_by_symbol():
     assert response.status_code == 200
     assert len(response.json()) == 1
     assert response.json()[0]["symbol"] == "AAPL"
+
+def test_filter_trades_by_side():
+    client.post("/trades", json={
+        "symbol": "AAPL",
+        "side": "BUY",
+        "quantity": 3,
+        "price": "150.00"
+    })
+
+    client.post("/trades", json={
+        "symbol": "MSFT",
+        "side": "SELL",
+        "quantity": 2,
+        "price": "420.00"
+    })
+
+    response = client.get("/trades?side=BUY")
+
+    assert response.status_code == 200
+    assert len(response.json()) == 1
+    assert response.json()[0]["side"] == "BUY"
