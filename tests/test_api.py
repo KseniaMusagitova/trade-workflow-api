@@ -69,3 +69,72 @@ def test_filter_trades_by_side():
     assert response.status_code == 200
     assert len(response.json()) == 1
     assert response.json()[0]["side"] == "BUY"
+
+def test_update_trade():
+    response = client.post("/trades", json={
+        "symbol": "AAPL",
+        "side": "BUY",
+        "quantity": 10,
+        "price": "150.50"
+    })
+
+    assert response.status_code == 201
+    trade_id = response.json()["id"]
+
+    response = client.patch(
+        f"/trades/{trade_id}",
+        json={"quantity": 15}
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["quantity"] == 15
+    assert data["symbol"] == "AAPL"
+    assert data["side"] == "BUY"
+    assert data["price"] == "150.5000"
+
+    response = client.get(f"/trades/{trade_id}")
+
+    assert response.status_code == 200
+    assert response.json()["quantity"] == 15
+
+def test_update_trade_invalid_data():
+    response = client.post("/trades", json={
+        "symbol": "AAPL",
+        "side": "BUY",
+        "quantity": 10,
+        "price": "150.50"
+    })
+
+    assert response.status_code == 201
+    trade_id = response.json()["id"]
+
+    response = client.patch(
+        f"/trades/{trade_id}",
+        json={"quantity": -5}
+    )
+
+    assert response.status_code == 422
+
+    response = client.patch(
+        f"/trades/{trade_id}",
+        json={"quantity": None}
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "quantity cannot be null"
+
+    response = client.get(f"/trades/{trade_id}")
+
+    assert response.status_code == 200
+    assert response.json()["quantity"] == 10
+def test_update_trade_not_found():
+    response = client.patch(
+        "/trades/99999",
+        json={"quantity": 20}
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Trade not found"

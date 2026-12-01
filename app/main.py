@@ -34,6 +34,12 @@ class TradeIn(BaseModel):
     quantity: int = Field(gt=0)
     price: Decimal = Field(gt=0, max_digits=18, decimal_places=4)
 
+class TradeUpdate(BaseModel):
+    symbol: str | None = Field(default=None, min_length=1, max_length=12, pattern=r"^[A-Za-z][A-Za-z0-9.]*$")
+    side: Side | None = None
+    quantity: int | None = Field(default=None, gt=0)
+    price: Decimal | None = Field(default=None, gt=0, max_digits=18, decimal_places=4)
+
 class TradeOut(TradeIn):
     model_config = ConfigDict(from_attributes=True)
     id: int
@@ -85,6 +91,36 @@ def get_trade(trade_id: int, db: Session = Depends(get_db)):
     trade = db.get(Trade, trade_id)
     if trade is None:
         raise HTTPException(status_code=404, detail='Trade not found')
+    return trade
+
+@app.patch("/trades/{trade_id}", response_model=TradeOut)
+def update_trade(
+    trade_id: int,
+    payload: TradeUpdate,
+    db: Session = Depends(get_db)
+):
+    trade = db.get(Trade, trade_id)
+
+    if trade is None:
+        raise HTTPException(status_code=404, detail="Trade not found")
+
+    changes = payload.model_dump(exclude_unset=True)
+
+    for field, value in changes.items():
+        if value is None:
+            raise HTTPException(status_code=422, detail=f"{field} cannot be null")
+
+        if field == "symbol":
+            value = value.upper()
+
+        if field == "side":
+            value = value.value
+
+        setattr(trade, field, value)
+
+    db.commit()
+    db.refresh(trade)
+
     return trade
 
 @app.delete('/trades/{trade_id}', status_code=204)
